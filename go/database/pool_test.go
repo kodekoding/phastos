@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -75,6 +76,32 @@ func TestTableRequestPoolConcurrency(t *testing.T) {
 	}
 
 	wg.Wait()
+}
+
+func TestTableRequestPoolReturnsZeroValueAfterReuse(t *testing.T) {
+	for i := 0; i < 1000; i++ {
+		tr := GetTableRequest()
+		tr.SearchCols = []string{"name"}
+		tr.InitiateWhere = []string{"id = ?"}
+		tr.InitiateWhereValues = []interface{}{1}
+		PutTableRequest(tr)
+
+		assert.True(t, reflect.DeepEqual(new(TableRequest), GetTableRequest()), "iteration %d: pooled request should match zero value", i)
+	}
+}
+
+func TestTableRequestResetReleasesSliceReferences(t *testing.T) {
+	tr := &TableRequest{
+		SearchCols:          []string{"name"},
+		InitiateWhere:       []string{"id = ?"},
+		InitiateWhereValues: []interface{}{new(int)},
+	}
+
+	tr.reset()
+
+	assert.Nil(t, tr.SearchCols)
+	assert.Nil(t, tr.InitiateWhere)
+	assert.Nil(t, tr.InitiateWhereValues)
 }
 
 func TestPutTableRequestNil(t *testing.T) {

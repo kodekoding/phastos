@@ -33,7 +33,7 @@ func PutTableRequest(tr *TableRequest) {
 func (req *TableRequest) reset() {
 	req.Keyword = ""
 	req.SearchColsStr = ""
-	req.SearchCols = req.SearchCols[:0]
+	req.SearchCols = nil
 	req.Page = 0
 	req.Limit = 0
 	req.OrderBy = ""
@@ -41,8 +41,8 @@ func (req *TableRequest) reset() {
 	req.CreatedStart = ""
 	req.CreatedEnd = ""
 	req.CustomDateColFilter = ""
-	req.InitiateWhere = req.InitiateWhere[:0]
-	req.InitiateWhereValues = req.InitiateWhereValues[:0]
+	req.InitiateWhere = nil
+	req.InitiateWhereValues = nil
 	req.IncludeDeleted = false
 	req.NotContainsDeletedCol = false
 	req.MainTableAlias = ""
