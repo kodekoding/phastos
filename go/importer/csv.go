@@ -1,7 +1,6 @@
 package importer
 
 import (
-	"context"
 	csvencode "encoding/csv"
 	"encoding/json"
 	"io"
@@ -10,7 +9,7 @@ import (
 	"strings"
 )
 
-func (e excel) readFromCSV(structSource reflect.Value, file multipart.File, ctx ...context.Context) <-chan rowData {
+func (e excel) readFromCSV(structSource reflect.Value, file multipart.File) <-chan rowData {
 	chanOut := make(chan rowData)
 	go func() {
 		defer close(chanOut)
