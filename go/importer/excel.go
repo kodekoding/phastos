@@ -1,7 +1,6 @@
 package importer
 
 import (
-	"context"
 	"encoding/json"
 	"mime/multipart"
 	"reflect"
@@ -65,7 +64,7 @@ func GetDataFromXls(file multipart.File) ([][]string, error) {
 	return dataList, nil
 }
 
-func (e excel) readFromExcel(structSource reflect.Value, file multipart.File, ctx ...context.Context) <-chan rowData {
+func (e excel) readFromExcel(structSource reflect.Value, file multipart.File) <-chan rowData {
 	log := plog.Get()
 	chanOut := make(chan rowData)
 	go func() {
