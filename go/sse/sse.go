@@ -187,7 +187,7 @@ func (hub *Hub) Broadcast(message *Message) {
 
 		hub.messageBuffer.AddMessage(bufferedMsg)
 	}
-	log := plog.Get()
+	log := plog.Get().With().Logger()
 	log.UpdateContext(func(c zerolog.Context) zerolog.Context {
 		return c.
 			Str("process_name", "[SSE][BROADCASTING_MESSAGE]").
@@ -212,7 +212,7 @@ func (hub *Hub) GetMissedMessages(clientID string, lastReceivedID string) []*Buf
 	if hub.messageBuffer == nil {
 		return nil
 	}
-	log := plog.Get()
+	log := plog.Get().With().Logger()
 	log.UpdateContext(func(c zerolog.Context) zerolog.Context {
 		return c.
 			Str("process_name", "[SSE][GET_MISSED_MESSAGE]").
@@ -267,7 +267,7 @@ func (hub *Hub) GetClientCount() int {
 // Handle is an HTTP handler for SSE connections
 func (hub *Hub) Handle(w http.ResponseWriter, r *http.Request) {
 
-	log := plog.Ctx(r.Context())
+	log := plog.Ctx(r.Context()).With().Logger()
 
 	log.UpdateContext(func(c zerolog.Context) zerolog.Context {
 		return c.Str("process_name", "[SSE][CLIENT_CONNECTED]")

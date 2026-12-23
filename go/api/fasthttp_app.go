@@ -751,7 +751,7 @@ func fastRequestLogger(next fasthttp.RequestHandler, skipPaths map[string]struct
 		}
 
 		start := time.Now()
-		log := plog.Get()
+		log := plog.Get().With().Logger()
 
 		requestId := string(ctx.Request.Header.Peek(common.RequestIDHeader))
 		if requestId == "" {

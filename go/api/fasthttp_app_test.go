@@ -4,12 +4,30 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
+	plog "github.com/kodekoding/phastos/v2/go/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/valyala/fasthttp"
 )
+
+func TestFastRequestLoggerDoesNotMutateDefaultLogger(t *testing.T) {
+	global := plog.Get()
+	handler := fastRequestLogger(func(ctx *fasthttp.RequestCtx) {}, nil)
+	for i := 0; i < 32; i++ {
+		t.Run("parallel"+strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
+			ctx := &fasthttp.RequestCtx{}
+			ctx.Request.Header.SetRequestURI("/")
+			handler(ctx)
+		})
+	}
+	t.Cleanup(func() {
+		assert.Equal(t, global, plog.Get())
+	})
+}
 
 // --- FastRequest ---
 
@@ -381,8 +399,8 @@ func TestMatchParamPath(t *testing.T) {
 		ctx := &fasthttp.RequestCtx{}
 		result := matchParamPath("/v1/:org/:repo", "/v1/github/api", ctx)
 		assert.True(t, result)
-		assert.Equal(t, "github", string(ctx.UserValue("org").(string)))  //nolint:errcheck
-		assert.Equal(t, "api", string(ctx.UserValue("repo").(string)))    //nolint:errcheck
+		assert.Equal(t, "github", string(ctx.UserValue("org").(string))) //nolint:errcheck
+		assert.Equal(t, "api", string(ctx.UserValue("repo").(string)))   //nolint:errcheck
 	})
 
 	t.Run("matches brace-style params", func(t *testing.T) {

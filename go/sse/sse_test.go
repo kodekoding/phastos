@@ -2,9 +2,12 @@ package sse
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	plog "github.com/kodekoding/phastos/v2/go/log"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -132,7 +135,7 @@ func TestClientDeliveryManagerGetTracker(t *testing.T) {
 	cdm.RegisterClient("client-1")
 	tracker := cdm.GetClientTracker("client-1")
 	assert.NotNil(t, tracker)
-	
+
 	tracker2 := cdm.GetClientTracker("non-existent")
 	assert.Nil(t, tracker2)
 }
@@ -141,7 +144,7 @@ func TestClientDeliveryManagerUpdateAcknowledgment(t *testing.T) {
 	cdm := NewClientDeliveryManager()
 	cdm.RegisterClient("client-1")
 	cdm.UpdateClientAcknowledgment("client-1", "msg-10")
-	
+
 	tracker := cdm.GetClientTracker("client-1")
 	assert.Equal(t, "msg-10", tracker.GetLastMessageID())
 }
@@ -150,6 +153,44 @@ func TestClientDeliveryManagerUpdateNonExistentClient(t *testing.T) {
 	cdm := NewClientDeliveryManager()
 	// Should not panic
 	cdm.UpdateClientAcknowledgment("non-existent", "msg-1")
+}
+
+func TestHubUpdateContextDoesNotMutateDefaultLogger(t *testing.T) {
+	global := plog.Get()
+	t.Run("broadcast", func(t *testing.T) {
+		t.Parallel()
+		hub := NewHubWithCancel()
+		hub.Broadcast(&Message{ID: "msg", Event: "event"})
+		hub.Stop()
+	})
+	t.Run("missed messages", func(t *testing.T) {
+		t.Parallel()
+		hub := NewHubWithCancel()
+		hub.GetMissedMessages("client", "")
+		hub.Stop()
+	})
+	t.Run("client connection", func(t *testing.T) {
+		t.Parallel()
+		hub := NewHubWithCancel()
+		ctx, cancel := context.WithCancel(context.Background())
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		w := newStubResponseWriter()
+		client := &Client{ID: "client", Channel: make(chan *Message, 10), Request: req, Writer: w, Flusher: &stubFlusher{}, disconnect: make(chan bool)}
+		hub.clients[client.ID] = client
+		go func() {
+			hub.Handle(w, req)
+			cancel()
+		}()
+		select {
+		case <-time.After(100 * time.Millisecond):
+			cancel()
+		case <-ctx.Done():
+		}
+		hub.Stop()
+	})
+	t.Cleanup(func() {
+		assert.Equal(t, global, plog.Get())
+	})
 }
 
 // --- Hub ---
@@ -164,7 +205,7 @@ func TestNewHub(t *testing.T) {
 func TestHubSetTokenValidator(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	validator := func(token string) (bool, error) { return true, nil }
 	hub.SetTokenValidator(validator)
 	assert.NotNil(t, hub.tokenValidator)
@@ -173,7 +214,7 @@ func TestHubSetTokenValidator(t *testing.T) {
 func TestHubSetEncryptedTokenValidator(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	validator := func(token string) (bool, error) { return true, nil }
 	hub.SetEncryptedTokenValidator(validator)
 	assert.NotNil(t, hub.encryptedTokenValidator)
@@ -182,7 +223,7 @@ func TestHubSetEncryptedTokenValidator(t *testing.T) {
 func TestHubGetMessageBuffer(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	mb := hub.GetMessageBuffer()
 	assert.NotNil(t, mb)
 }
@@ -190,7 +231,7 @@ func TestHubGetMessageBuffer(t *testing.T) {
 func TestHubGetDeliveryManager(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	cdm := hub.GetDeliveryManager()
 	assert.NotNil(t, cdm)
 }
@@ -198,7 +239,7 @@ func TestHubGetDeliveryManager(t *testing.T) {
 func TestHubSetMessageBuffer(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	customMB := NewMessageBuffer(50, 30*time.Minute)
 	hub.SetMessageBuffer(customMB)
 	assert.Equal(t, customMB, hub.GetMessageBuffer())
@@ -207,7 +248,7 @@ func TestHubSetMessageBuffer(t *testing.T) {
 func TestHubGetMissedMessages(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	// No message buffer set - should return nil
 	// Actually NewHub sets a buffer by default
 	msgs := hub.GetMissedMessages("client-1", "")
@@ -218,7 +259,7 @@ func TestHubGetMissedMessages(t *testing.T) {
 func TestHubSendToClientNotFound(t *testing.T) {
 	hub := NewHubWithCancel()
 	defer hub.Stop()
-	
+
 	err := hub.SendToClient("non-existent", &Message{Event: "test", Data: "hello"})
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
